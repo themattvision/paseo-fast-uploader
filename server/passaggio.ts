@@ -18,8 +18,8 @@ const aperti = new Map<string, Aperto>();
 // Se la cancellazione non riesce ci pensa la scadenza sul ponte: i dati restano comunque illeggibili.
 const cancella = (a: Aperto, n: number) => void chiedi(a.ponte, a.indirizzi[n].url, "DELETE").catch(() => {});
 
-export async function apri({ id, tipo, totale }: RpcInput<typeof apriRpc>) {
-  const ponte = await configurazione();
+export async function apri({ id, tipo, totale, via }: RpcInput<typeof apriRpc>) {
+  const ponte = await configurazione(via);
   if (!ponte) return null;
   await prepara(percorso(id, tipo), totale);
   const pezzi = taglia(totale);

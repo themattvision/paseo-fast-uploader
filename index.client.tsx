@@ -13,7 +13,7 @@ import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
 import { ImpostazioniPonte } from "./client/ponte";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
-import { apriRpc, buttaRpc, caricaRpc, inviaRpc, ritiraRpc } from "./shared/scatto";
+import { apriRpc, buttaRpc, caricaRpc, inviaRpc, ritiraRpc, vieRpc } from "./shared/scatto";
 
 const web = Platform.OS === "web";
 let composersDi: PluginClientContext["composers"];
@@ -24,6 +24,7 @@ function useAllega(agentId: string) {
   const butta = useRpc(buttaRpc);
   const apri = useRpc(apriRpc);
   const ritira = useRpc(ritiraRpc);
+  const vie = useRpc(vieRpc);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -36,6 +37,7 @@ function useAllega(agentId: string) {
     butta,
     apri,
     ritira,
+    vie: () => vie({}),
     allega: async (...paths: string[]) => {
       // Vale anche se nel frattempo si è passati a un'altra chat.
       const composer = composersDi({ agentId })[0];

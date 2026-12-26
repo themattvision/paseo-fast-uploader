@@ -1,11 +1,12 @@
 import { Platform } from "react-native";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { type apriRpc, type Butta, FETTA, MASSIMO, type ritiraRpc, taglia } from "../shared/scatto";
+import { type apriRpc, type Butta, FETTA, MASSIMO, type ritiraRpc, taglia, type vieRpc } from "../shared/scatto";
 import { apri, aspetta, definitivo, nuovoId, RIPROVA, type Scelto } from "./carica";
 
 // Il caricamento che continua anche con l'app in secondo piano (il perché sta in shared/scatto.ts). I pezzi cifrati li
 // spedisce iOS, non l'app: `FileSystemUploadTask` usa una URLSession in background, che lavora anche ad app congelata.
 export type Passaggio = {
+  vie: () => Promise<RpcOutput<typeof vieRpc>>;
   apri: (p: RpcInput<typeof apriRpc>) => Promise<RpcOutput<typeof apriRpc>>;
   ritira: (p: RpcInput<typeof ritiraRpc>) => Promise<RpcOutput<typeof ritiraRpc>>;
   butta: (file: Butta) => Promise<unknown>;
@@ -15,6 +16,25 @@ const g = globalThis as any;
 const TENTATIVI = 4;
 // Il deposito è quasi tutto il lavoro, il resto è il computer che ritira.
 const DEPOSITO = 0.9;
+
+// Con Tailscale spento la prova scade ogni volta, e con venti file insieme si aspetterebbe un minuto.
+const provate = new Map<string, { entro: number; esito: Promise<boolean> }>();
+/** Se questo telefono arriva al computer con Tailscale. */
+export function raggiunge(origin: string, attesa = 4000) {
+  const nota = provate.get(origin);
+  if (nota && nota.entro > Date.now()) return nota.esito;
+  const stop = new AbortController();
+  const esito = Promise.race([
+    fetch(origin + "/", { signal: stop.signal }).then((r) => r.ok, () => false),
+    aspetta(attesa).then(() => (stop.abort(), false)),
+  ]);
+  provate.set(origin, { entro: Date.now() + 30_000, esito });
+  return esito;
+}
+async function scegliVia(vie: RpcOutput<typeof vieRpc>) {
+  for (const { origin, prova } of vie) if (!prova || (await raggiunge(origin))) return origin;
+  return null;
+}
 
 /**
  * Torna null se da qui non si può passare o qualcosa va storto, e si carica con `caricaFile`. `consegnato` avvisa
@@ -42,7 +62,8 @@ export async function caricaCifrato(
   try {
     const { totale } = file;
     if (!totale || totale > MASSIMO) return null; // lo spiega caricaFile
-    const passaggio = await p.apri({ id, tipo, totale });
+    const via = await scegliVia(await p.vie());
+    const passaggio = via && (await p.apri({ id, tipo, totale, via }));
     if (!passaggio) return null;
     const chiave = await aes.EncryptionKey.import(passaggio.chiave, "base64");
     const pezzi = taglia(totale);

@@ -77,10 +77,18 @@ export function taglia(totale: number) {
   return pezzi;
 }
 
-// Apre un passaggio. Torna null se su questo computer il ponte non c'è, e si carica come prima.
+// Gli indirizzi a cui il telefono può consegnare, nell'ordine da preferire. `prova` dice di controllare prima se il
+// telefono ci arriva. Se non ce ne sono si carica dal collegamento di Paseo.
+export const vieRpc = defineRpc({
+  name: "scatto.vie",
+  input: z.object({}),
+  output: z.array(z.object({ origin: z.string(), prova: z.boolean() })),
+});
+
+// Apre un passaggio su una di quelle vie. Torna null se non c'è più.
 export const apriRpc = defineRpc({
   name: "scatto.apri",
-  input: z.object({ id, tipo, totale: z.number().int().positive().max(MASSIMO) }),
+  input: z.object({ id, tipo, totale: z.number().int().positive().max(MASSIMO), via: z.string() }),
   output: z.object({ chiave: z.string(), indirizzi: z.array(z.string()) }).nullable(),
 });
 
@@ -95,10 +103,23 @@ export const ritiraRpc = defineRpc({
 export const ponteRpc = defineRpc({
   name: "scatto.ponte",
   input: z.object({}),
-  output: z.object({ origin: z.string().nullable(), proprio: z.boolean(), chiave: z.string().nullable() }),
+  output: z.object({
+    origin: z.string().nullable(),
+    proprio: z.boolean(),
+    chiave: z.string().nullable(),
+    tailscale: z.string().nullable(),
+  }),
 });
 export const collegaRpc = defineRpc({
   name: "scatto.collega",
   input: z.object({ indirizzo: z.string().max(300) }),
   output: z.object({ esito: z.enum(["ok", "scollegato", "indirizzo", "chiave", "assente"]) }),
+});
+export const tailscaleRpc = defineRpc({
+  name: "scatto.tailscale",
+  input: z.object({ acceso: z.boolean() }),
+  output: z.object({
+    esito: z.enum(["ok", "spento", "assente", "fermo", "attiva", "permesso", "occupata", "errore"]),
+    url: z.string().optional(), // la pagina di Tailscale dove attivare Serve
+  }),
 });

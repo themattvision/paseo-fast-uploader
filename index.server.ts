@@ -1,8 +1,19 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { apri, ritira } from "./server/passaggio";
-import { collega, ponte } from "./server/ponte";
+import { collega, ponte, riprendi, tailscale, vie } from "./server/ponte";
 import { butta, carica, invia } from "./server/scatto";
-import { apriRpc, buttaRpc, caricaRpc, collegaRpc, inviaRpc, ponteRpc, ritiraRpc } from "./shared/scatto";
+import { smetti } from "./server/tailscale";
+import {
+  apriRpc,
+  buttaRpc,
+  caricaRpc,
+  collegaRpc,
+  inviaRpc,
+  ponteRpc,
+  ritiraRpc,
+  tailscaleRpc,
+  vieRpc,
+} from "./shared/scatto";
 
 export default function contribute(server: PluginServerContext) {
   server.handle(caricaRpc, carica);
@@ -12,5 +23,8 @@ export default function contribute(server: PluginServerContext) {
   server.handle(ritiraRpc, ritira);
   server.handle(ponteRpc, ponte);
   server.handle(collegaRpc, collega);
-  return () => {};
+  server.handle(tailscaleRpc, tailscale);
+  server.handle(vieRpc, vie);
+  void riprendi().catch((e) => console.error("tailscale non ripreso", e.message));
+  return smetti;
 }

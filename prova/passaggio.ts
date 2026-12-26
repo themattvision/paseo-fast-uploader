@@ -2,12 +2,12 @@
 // niente e non deve mai passare in chiaro. Se qualcuno tocca i dati, o non c'è Scambio, si torna a `caricaFile`.
 import assert from "node:assert/strict";
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Avviso } from "../client/carica";
 import * as corse from "../client/corse";
-import { caricaCifrato } from "../client/passaggio";
+import { caricaCifrato, raggiunge } from "../client/passaggio";
 
 const casa = (process.env.HOME = mkdtempSync(join(tmpdir(), "scatta-")));
 const SEGRETO = "s".repeat(40);
@@ -15,7 +15,36 @@ const scambio = new Map<string, Buffer>(); // quello che Scambio tiene e vede
 const telefono = new Map<string, Buffer>(); // i file sul telefono
 const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
+// Tailscale finto: il comando ricorda cosa gli si chiede, e il suo indirizzo porta alla cassetta vera di questo computer.
+const PORTA = 40000 + Math.floor(Math.random() * 9000);
+process.env.FAST_UPLOADER_PORT = String(PORTA);
+const RETE = `https://mac.prova.ts.net:${PORTA}`;
+const QUI = `http://127.0.0.1:${PORTA}`;
+const bin = join(casa, "bin");
+mkdirSync(bin);
+process.env.PATH = bin;
+const detti = join(casa, "detti");
+const comando = (serve: string) =>
+  writeFileSync(
+    join(bin, "tailscale"),
+    `#!/bin/sh
+echo "$@" >> "${detti}"
+case "$1 $2" in
+  "status --json") echo '{"BackendState":"Running","Self":{"DNSName":"Mac.prova.ts.net."}}';;
+  "serve status") echo '{}';;
+  "serve --bg") ${serve};;
+esac
+`,
+    { mode: 0o755 },
+  );
+let telefonoInRete = true;
+
+const vera = fetch;
 (globalThis as any).fetch = async (url: string, o: any) => {
+  if (url.startsWith(RETE)) {
+    assert.equal(url, RETE + "/", "il computer non deve passare dalla rete per i suoi pezzi");
+    return telefonoInRete ? vera(QUI + "/") : new Promise(() => {});
+  }
   assert.equal(o.headers.Authorization, "Bearer " + SEGRETO);
   assert.ok(!url.includes("sig="));
   const c = scambio.get(url);
@@ -23,6 +52,7 @@ const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
   return c ? new Response(new Uint8Array(c)) : new Response(null, { status: 404 });
 };
 
+let consegnati = 0;
 let depositi = 0;
 let rallenta = 0;
 class FileSystemUploadTask {
@@ -35,11 +65,22 @@ class FileSystemUploadTask {
     if (++depositi % 3 === 1) throw new Error("rete caduta");
     const dati = telefono.get(file.uri)!;
     const [strada, firma] = url.split("?sig=");
-    assert.equal(firma, createHmac("sha256", SEGRETO).update(strada.split("/api/")[1]).digest("base64url"));
+    if (!strada.startsWith(RETE)) assert.equal(firma, createHmac("sha256", SEGRETO).update(strada.split("/api/")[1]).digest("base64url"));
     assert.equal(Number(strada.split("/").pop()), dati.length);
     this.progresso({ bytesSent: dati.length / 2, totalBytes: dati.length });
     await pausa(rallenta);
     if (this.fermo) throw new Error("fermato");
+    if (strada.startsWith(RETE)) {
+      const manda = (dove: string, corpo = dati) => vera(dove, { method: "PUT", body: new Uint8Array(corpo) });
+      const qui = url.replace(RETE, QUI);
+      const poco = dati.subarray(0, 9);
+      assert.equal((await manda(qui.replace(/sig=.*/, "sig=AAAA"), poco)).status, 403, "firma falsa accettata");
+      assert.equal((await manda(qui.replace("/passage/", "/altro/"), poco)).status, 404);
+      assert.equal((await manda(qui, poco)).status, 400, "misura sbagliata accettata");
+      assert.equal((await vera(qui)).status, 404, "i pezzi non si leggono dalla rete");
+      consegnati++;
+      return manda(qui);
+    }
     scambio.set(strada, dati);
     return { status: 201 };
   }
@@ -83,11 +124,13 @@ class FileSystemFile {
 async function prove() {
   const { apri, ritira } = await import("../server/passaggio");
   const { butta } = await import("../server/scatto");
+  const { riprendi, tailscale, vie } = await import("../server/ponte");
+  const { smetti: spegni } = await import("../server/tailscale");
   const dati = randomBytes(35 * 1024 * 1024 + 7); // tre pezzi, l'ultimo con una fetta corta
   telefono.set("v.mov", dati);
   const file = { uri: "v.mov", tipo: "mov" as const };
   const cartella = join(casa, "File Temporanei Agenti AI", "scatta-foto", "scatti");
-  const p = { apri, ritira, butta };
+  const p = { apri, ritira, butta, vie };
 
   assert.equal(await caricaCifrato(file, p, () => {}, () => true), null, "senza Scambio non si passa");
 
@@ -183,6 +226,52 @@ async function prove() {
   assert.equal(messi.length, 1);
   assert.equal(scambio.size, 0, "resti su Scambio");
   assert.equal(readdirSync(cartella).length, prima, "resti sul computer");
+  // Tailscale. Ogni ostacolo si riconosce, e finché non è acceso non cambia niente.
+  rallenta = 0;
+  comando("echo Access denied, use sudo; exit 1");
+  assert.deepEqual(await tailscale({ acceso: true }), { esito: "permesso" });
+  comando("echo To enable, visit https://login.tailscale.com/f/serve?node=x; exit 1");
+  assert.deepEqual(await tailscale({ acceso: true }), { esito: "attiva", url: "https://login.tailscale.com/f/serve?node=x" });
+  assert.equal((await vie()).length, 1);
+  comando("exit 0");
+  assert.deepEqual(await tailscale({ acceso: true }), { esito: "ok" });
+  assert.deepEqual(await vie(), [{ origin: RETE, prova: true }, { origin: "https://scambio.test", prova: false }]);
+
+  // Il telefono arriva al computer: passa solo da lì, e nella cassetta non resta niente.
+  const pezzi = join(casa, ".config/paseo-scatta-foto/pezzi");
+  const viaRete = await caricaCifrato(file, { ...p, ritira: async (r) => {
+    for (const f of readdirSync(pezzi)) assert.equal(readFileSync(join(pezzi, f)).indexOf(dati.subarray(0, 32)), -1);
+    return ritira(r);
+  } }, () => assert.equal(scambio.size, 0), () => true);
+  assert.ok(viaRete && dati.equals(readFileSync(viaRete.path)), "file diverso");
+  assert.equal(consegnati, 3);
+  await pausa(50);
+  assert.deepEqual(readdirSync(pezzi), [], "resti nella cassetta");
+
+  // Il plugin si ricarica e la cassetta si riapre da sola.
+  spegni();
+  assert.equal((await vie()).length, 1);
+  await riprendi();
+  assert.equal((await vie()).length, 2);
+
+  // Telefono senza Tailscale: si passa dal ponte dopo una sola attesa.
+  telefonoInRete = false;
+  const orologio = Date.now;
+  Date.now = () => orologio() + 60_000;
+  const inizio = orologio();
+  for (let i = 0; i < 3; i++) assert.ok(await caricaCifrato({ uri: "g1.jpg", tipo: "jpg" }, p, () => {}, () => true));
+  assert.ok(orologio() - inizio < 12_000, "aspetta a ogni file");
+  assert.equal(await raggiunge(RETE), false);
+  Date.now = orologio;
+  assert.equal(consegnati, 3);
+
+  // Spento, sparisce anche da Tailscale, e il resto della configurazione rimane.
+  assert.deepEqual(await tailscale({ acceso: false }), { esito: "spento" });
+  assert.equal((await vie()).length, 1);
+  assert.match(readFileSync(detti, "utf8"), /serve --https=\d+ off/);
+  assert.match(readFileSync(join(casa, ".config/paseo-scatta-foto/relay.json"), "utf8"), /adminSecret/);
+  assert.ok(existsSync(viaRete.path));
+  console.log("ok, Tailscale,", consegnati, "pezzi consegnati diretti");
   console.log("ok, passaggio cifrato,", depositi, "depositi,", giri, "ritiri");
   process.exit(0);
 }

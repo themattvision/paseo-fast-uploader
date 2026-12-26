@@ -16,6 +16,7 @@ const g = globalThis as any;
 const TENTATIVI = 4;
 // Il deposito è quasi tutto il lavoro, il resto è il computer che ritira.
 const DEPOSITO = 0.9;
+const FERMO = 20_000;
 
 // Con Tailscale spento la prova scade ogni volta, e con venti file insieme si aspetterebbe un minuto.
 const provate = new Map<string, { entro: number; esito: Promise<boolean> }>();
@@ -58,11 +59,22 @@ export async function caricaCifrato(
     if (finito || !vivo()) throw new Error("annullato");
   };
   // Annullare deve fermare subito anche iOS, che altrimenti continuerebbe per conto suo.
-  const guardia = setInterval(() => vivo() || spedizioni.forEach((s) => s.cancel()), 300);
+  // E con Tailscale spento a metà iOS aspetterebbe che torni, anche per giorni: si passa dalla strada di sempre.
+  let daProvare: string | null = null;
+  let mosso = Date.now();
+  let caduta = false;
+  const guardia = setInterval(() => {
+    if (!vivo() || caduta) return spedizioni.forEach((s) => s.cancel());
+    if (!daProvare || !spedizioni.size || Date.now() - mosso < FERMO) return;
+    mosso = Date.now();
+    void raggiunge(daProvare).then((ok) => (caduta = !ok));
+  }, 300);
   try {
     const { totale } = file;
     if (!totale || totale > MASSIMO) return null; // lo spiega caricaFile
-    const via = await scegliVia(await p.vie());
+    const vie = await p.vie();
+    const via = await scegliVia(vie);
+    if (vie.find((v) => v.origin === via)?.prova) daProvare = via;
     const passaggio = via && (await p.apri({ id, tipo, totale, via }));
     if (!passaggio) return null;
     const chiave = await aes.EncryptionKey.import(passaggio.chiave, "base64");
@@ -98,9 +110,11 @@ export async function caricaCifrato(
     const spedisci = async (n: number, cifrato: any) => {
       for (let giro = 1; ; giro++) {
         controlla();
+        mosso = Date.now();
         const spedizione = new fs.FileSystemUploadTask();
         spedizioni.add(spedizione);
         const ascolta = spedizione.addListener("progress", (e: { bytesSent: number; totalBytes: number }) => {
+          mosso = Date.now();
           spediti[n] = (pezzi[n].quanti * e.bytesSent) / Math.max(1, e.totalBytes);
           mostra();
         });
@@ -110,7 +124,7 @@ export async function caricaCifrato(
           throw new Error("deposito rifiutato, " + r.status);
         } catch (e) {
           controlla();
-          if (giro === TENTATIVI) throw e;
+          if (giro === TENTATIVI || caduta) throw e;
           await aspetta(RIPROVA);
         } finally {
           ascolta.remove();

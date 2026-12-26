@@ -71,6 +71,8 @@ class FileSystemUploadTask {
     await pausa(rallenta);
     if (this.fermo) throw new Error("fermato");
     if (strada.startsWith(RETE)) {
+      // Come iOS con la rete assente: nessun errore, si aspetta.
+      for (; !telefonoInRete; await pausa(50)) if (this.fermo) throw new Error("fermato");
       const manda = (dove: string, corpo = dati) => vera(dove, { method: "PUT", body: new Uint8Array(corpo) });
       const qui = url.replace(RETE, QUI);
       const poco = dati.subarray(0, 9);
@@ -253,6 +255,19 @@ async function prove() {
   assert.equal((await vie()).length, 1);
   await riprendi();
   assert.equal((await vie()).length, 2);
+
+  // Tailscale si spegne a metà: non si resta appesi.
+  const cade = caricaCifrato(file, p, () => {}, () => true);
+  await pausa(100);
+  telefonoInRete = false;
+  const adesso = Date.now;
+  const spinta = setTimeout(() => (Date.now = () => adesso() + 31_000), 500);
+  assert.equal(await Promise.race([cade, pausa(15_000).then(() => "appeso")]), null);
+  clearTimeout(spinta);
+  Date.now = adesso;
+  telefonoInRete = true;
+  consegnati = 3;
+  assert.deepEqual([...telefono.keys()].filter((k) => k.startsWith("v.mov")), ["v.mov"], "resti sul telefono");
 
   // Telefono senza Tailscale: si passa dal ponte dopo una sola attesa.
   telefonoInRete = false;

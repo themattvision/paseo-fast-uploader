@@ -16,7 +16,7 @@ Plugin Paseo. Aggiunge tre pulsanti di sola icona sopra il composer, fotocamera 
 - `client/testi.ts` — tutti i testi, inglese di default e italiano se l'app è in italiano. Mai testi fissi in `web.ts`.
 - `client/scatto-suono.ts` — lo scatto reflex reale della Banca Suoni (`oggetti-e-tastiera/scatto-reflex.m4a`) incorporato come data URL base64, così suona nel browser senza file esterni.
 - `shared/scatto.ts` — `caricaRpc` (un pezzo di file per volta in byte, non base64, con una piccola testata di `impacca` e `spacca`, torna il percorso) e `inviaRpc` (manda all'agente un file già caricato). Foto e video fanno la stessa strada.
-- `server/scatto.ts` — ricorda i pezzi già arrivati, così un pezzo rimandato non conta due volte, e toglie da solo i file rimasti a metà da 12 ore. Se il plugin riparte a metà caricamento la memoria si perde e il caricamento va rifatto. Scrive in `~/File Temporanei Agenti AI/scatta-foto/scatti/` come `foto-<id>.png|jpg` o `video-<id>.mp4|webm|mov`.
+- `server/scatto.ts` — ricorda i pezzi già arrivati, così un pezzo rimandato non conta due volte, e toglie da solo i file rimasti a metà da 12 ore. Se il plugin riparte a metà caricamento la memoria si perde e il caricamento va rifatto. Scrive in `~/File Temporanei Agenti AI/fast-uploader/uploads/` come `foto-<id>.png|jpg` o `video-<id>.mp4|webm|mov`.
 
 ## Video (25 dic 2026)
 - `MediaRecorder`, mp4 con AAC dove si può (Chrome da solo mette Opus nell'mp4), altrimenti webm. Massimo due minuti, circa 60 MB.

@@ -13,6 +13,7 @@ import { pipeline } from "node:stream/promises";
 export const PORTA = Number(process.env.FAST_UPLOADER_PORT) || 47613; // la cambiano le prove
 const LOCALE = `http://127.0.0.1:${PORTA}`;
 const GRANDE = 32 * 1024 * 1024; // i pezzi del plugin sono da 16 MB
+const FERMO = 120_000;
 const cartella = () => join(homedir(), ".config", "paseo-scatta-foto", "pezzi");
 const nome = (strada: string) => join(cartella(), strada.replace("passage/", "").replaceAll("/", "-"));
 
@@ -33,6 +34,8 @@ async function deposita(req: IncomingMessage, segreto: string) {
   const file = nome(strada);
   // Un nome per deposito, perché iOS può ritentare mentre il primo tentativo sta ancora cadendo.
   const parziale = `${file}.${Math.random().toString(36).slice(2)}`;
+  // Se il telefono perde Tailscale nessuno chiude il collegamento, e il pezzo a metà resterebbe sul disco.
+  req.setTimeout(FERMO, () => req.destroy());
   try {
     await pipeline(req, createWriteStream(parziale, { mode: 0o600 }));
     await rename(parziale, file); // solo intero, uno a metà non esiste

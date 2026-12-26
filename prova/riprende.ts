@@ -76,7 +76,7 @@ async function prove() {
     /annullato/,
   );
   await new Promise((ok) => setTimeout(ok, 100));
-  const cartella = join(casa, "File Temporanei Agenti AI", "scatta-foto", "scatti");
+  const cartella = join(casa, "File Temporanei Agenti AI", "fast-uploader", "uploads");
   assert.equal(existsSync(cartella) && readdirSync(cartella).length, 1);
 
   // Un errore vero del computer non si riprova all'infinito.

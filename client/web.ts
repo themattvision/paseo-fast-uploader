@@ -588,7 +588,7 @@ export async function apriFotocamera({ modo: iniziale, t, carica, butta, invia, 
       setTimeout(termina, 900);
     } catch (e) {
       if (mio !== giro) return;
-      console.error("[scatta-foto]", e);
+      console.error("[fast-uploader]", e);
       msg.textContent = t("erroreInvio");
       bottoni.forEach((b) => (b.disabled = false));
     } finally {

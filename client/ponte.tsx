@@ -18,7 +18,7 @@ import { testi } from "./testi";
 
 // Cloudflare copia la cartella relay/ del repository pubblico nell'account di chi preme, senza passare da un terminale.
 const CREA =
-  "https://deploy.workers.cloudflare.com/?url=https://github.com/themattvision/paseo-scatta-foto/tree/main/relay";
+  "https://deploy.workers.cloudflare.com/?url=https://github.com/themattvision/paseo-fast-uploader/tree/main/relay";
 const ERRORI = {
   indirizzo: "ponteErroreIndirizzo",
   chiave: "ponteErroreChiave",

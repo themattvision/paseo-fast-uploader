@@ -6,7 +6,7 @@ Send saves the file and queues a message to the agent with its path, so a runnin
 
 Photos are JPEG files. Videos are MP4 where the browser supports it and WebM otherwise, up to two minutes long. How much of a video the agent understands depends on its model and tools. The message suggests extracting frames and transcribing the audio when it cannot open video directly.
 
-Files are written on the daemon host, in `File Temporanei Agenti AI/scatta-foto/scatti` inside the home directory of the user who runs the daemon, and stay there until you delete them. By default nothing leaves the Paseo connection. The two exceptions are Tailscale and the relay described at the end, which are off unless you set them up.
+Files are written on the daemon host, in `File Temporanei Agenti AI/fast-uploader/uploads` inside the home directory of the user who runs the daemon, and stay there until you delete them. By default nothing leaves the Paseo connection. The two exceptions are Tailscale and the relay described at the end, which are off unless you set them up.
 
 It needs Paseo 0.21.1 or later and no account or token. It works in Paseo on the web, on a computer or in a phone browser, and in the Paseo mobile apps. The Paseo desktop app does not grant camera access, so the panel tells you to open Paseo in the browser. The interface is in English and Italian.
 

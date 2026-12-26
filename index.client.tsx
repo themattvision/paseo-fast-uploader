@@ -96,7 +96,7 @@ function Pulsante(p: {
   }, [chiede]);
 
   const errore = (e: unknown, tutti: number, persi: number) => {
-    console.error("[scatta-foto]", e);
+    console.error("[fast-uploader]", e);
     toast.error(
       persi < tutti
         ? t("erroreAlcuni", { persi: String(persi), tutti: String(tutti) })
@@ -199,7 +199,7 @@ export default function contribute(client: PluginClientContext) {
   if (!web && !fotocameraNativa()) return () => {};
   composersDi = (chi) => client.composers(chi);
   const togli = client.addComposerPillItem({
-    id: "scatta-foto",
+    id: "fast-uploader",
     title: testi.message("pillola"),
     Component: Pulsanti,
   });

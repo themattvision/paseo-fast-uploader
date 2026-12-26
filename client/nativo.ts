@@ -30,7 +30,7 @@ async function alleggerisci(uri: string): Promise<Scelto | null> {
     foto.release?.();
     return { uri: esito.uri, tipo: "jpg" };
   } catch (e) {
-    console.warn("[scatta-foto] foto non alleggerita", e);
+    console.warn("[fast-uploader] foto non alleggerita", e);
     return null;
   }
 }

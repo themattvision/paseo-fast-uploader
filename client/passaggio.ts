@@ -167,7 +167,7 @@ export async function caricaCifrato(
     finito = true;
     void p.butta({ id, tipo }).catch(() => {});
     if (!vivo()) throw e;
-    console.warn("[scatta-foto] passaggio cifrato non riuscito, carico da Paseo", e);
+    console.warn("[fast-uploader] passaggio cifrato non riuscito, carico da Paseo", e);
     return null;
   } finally {
     clearInterval(guardia);

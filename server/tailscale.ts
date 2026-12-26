@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { cartellaConfig } from "./cartelle";
 
 // Il ponte per chi ha già Tailscale: il telefono consegna i pezzi cifrati direttamente a questo computer. Qui c'è un
 // piccolo server che ascolta solo su 127.0.0.1 e accetta solo depositi firmati, e `tailscale serve` lo rende
@@ -14,7 +15,7 @@ export const PORTA = Number(process.env.FAST_UPLOADER_PORT) || 47613; // la camb
 const LOCALE = `http://127.0.0.1:${PORTA}`;
 const GRANDE = 32 * 1024 * 1024; // i pezzi del plugin sono da 16 MB
 const FERMO = 120_000;
-const cartella = () => join(homedir(), ".config", "paseo-scatta-foto", "pezzi");
+const cartella = () => join(cartellaConfig(), "pezzi");
 const nome = (strada: string) => join(cartella(), strada.replace("passage/", "").replaceAll("/", "-"));
 
 let server: Server | undefined;

@@ -15,7 +15,7 @@ type PaseoLike = {
   };
 };
 
-const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "scatti");
+const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "fast-uploader", "uploads");
 
 export const percorso = (id: string, tipo: TipoFile) =>
   join(CARTELLA, `${eFoto(tipo) ? "foto" : "video"}-${id}.${tipo}`);

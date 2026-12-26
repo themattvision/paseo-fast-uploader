@@ -2,11 +2,12 @@
 // niente e non deve mai passare in chiaro. Se qualcuno tocca i dati, o non c'è Scambio, si torna a `caricaFile`.
 import assert from "node:assert/strict";
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Avviso } from "../client/carica";
 import * as corse from "../client/corse";
+import { trasloca } from "../server/cartelle";
 import { caricaCifrato, raggiunge } from "../client/passaggio";
 
 const casa = (process.env.HOME = mkdtempSync(join(tmpdir(), "scatta-")));
@@ -131,7 +132,7 @@ async function prove() {
   const dati = randomBytes(35 * 1024 * 1024 + 7); // tre pezzi, l'ultimo con una fetta corta
   telefono.set("v.mov", dati);
   const file = { uri: "v.mov", tipo: "mov" as const };
-  const cartella = join(casa, "File Temporanei Agenti AI", "scatta-foto", "scatti");
+  const cartella = join(casa, "File Temporanei Agenti AI", "fast-uploader", "uploads");
   const p = { apri, ritira, butta, vie };
 
   assert.equal(await caricaCifrato(file, p, () => {}, () => true), null, "senza Scambio non si passa");
@@ -240,7 +241,7 @@ async function prove() {
   assert.deepEqual(await vie(), [{ origin: RETE, prova: true }, { origin: "https://scambio.test", prova: false }]);
 
   // Il telefono arriva al computer: passa solo da lì, e nella cassetta non resta niente.
-  const pezzi = join(casa, ".config/paseo-scatta-foto/pezzi");
+  const pezzi = join(casa, ".config/paseo-fast-uploader/pezzi");
   const viaRete = await caricaCifrato(file, { ...p, ritira: async (r) => {
     for (const f of readdirSync(pezzi)) assert.equal(readFileSync(join(pezzi, f)).indexOf(dati.subarray(0, 32)), -1);
     return ritira(r);
@@ -249,6 +250,15 @@ async function prove() {
   assert.equal(consegnati, 3);
   await pausa(50);
   assert.deepEqual(readdirSync(pezzi), [], "resti nella cassetta");
+
+  // Chi aveva il plugin col nome vecchio ritrova le sue impostazioni.
+  const nuova = join(casa, ".config/paseo-fast-uploader");
+  const vecchia = join(casa, ".config/paseo-scatta-foto");
+  const salvate = readFileSync(join(nuova, "relay.json"), "utf8");
+  renameSync(nuova, vecchia);
+  trasloca();
+  assert.equal(readFileSync(join(nuova, "relay.json"), "utf8"), salvate);
+  assert.ok(!existsSync(vecchia));
 
   // Il plugin si ricarica e la cassetta si riapre da sola.
   spegni();
@@ -284,7 +294,7 @@ async function prove() {
   assert.deepEqual(await tailscale({ acceso: false }), { esito: "spento" });
   assert.equal((await vie()).length, 1);
   assert.match(readFileSync(detti, "utf8"), /serve --https=\d+ off/);
-  assert.match(readFileSync(join(casa, ".config/paseo-scatta-foto/relay.json"), "utf8"), /adminSecret/);
+  assert.match(readFileSync(join(casa, ".config/paseo-fast-uploader/relay.json"), "utf8"), /adminSecret/);
   assert.ok(existsSync(viaRete.path));
   console.log("ok, Tailscale,", consegnati, "pezzi consegnati diretti");
   console.log("ok, passaggio cifrato,", depositi, "depositi,", giri, "ritiri");

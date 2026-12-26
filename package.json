@@ -1,10 +1,10 @@
 {
-  "name": "paseo-scatta-foto",
+  "name": "paseo-fast-uploader",
   "private": true,
   "version": "0.0.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/themattvision/paseo-scatta-foto.git"
+    "url": "git+https://github.com/themattvision/paseo-fast-uploader.git"
   },
   "files": [
     "paseo-plugin.json",

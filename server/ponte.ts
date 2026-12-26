@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { collegaRpc, ponteRpc, tailscaleRpc, vieRpc } from "../shared/scatto";
+import { cartellaConfig } from "./cartelle";
 import { ascolta, dove, inAscolto, prendi, pubblica, ritiraPubblicazione, smetti } from "./tailscale";
 
 // Il ponte per il caricamento in secondo piano è facoltativo. Chi lo vuole si installa quello della cartella relay/ nel
@@ -11,7 +12,7 @@ import { ascolta, dove, inAscolto, prendi, pubblica, ritiraPubblicazione, smetti
 // già Scambio AI su questo computer usa quello.
 export type Ponte = { origin: string; adminSecret: string; tailscale?: boolean };
 type Salvato = { origin?: string; adminSecret?: string; tailscale?: string };
-const proprio = () => join(homedir(), ".config", "paseo-scatta-foto", "relay.json");
+const proprio = () => join(cartellaConfig(), "relay.json");
 const scambio = () => join(homedir(), ".config", "scambio-ai", "config.json");
 
 async function leggi(file: string): Promise<Salvato> {
